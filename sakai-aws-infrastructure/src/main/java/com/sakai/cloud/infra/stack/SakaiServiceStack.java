@@ -14,6 +14,7 @@ import software.amazon.awscdk.services.apigateway.IResource;
 import software.amazon.awscdk.services.apigateway.LambdaIntegration;
 import software.amazon.awscdk.services.apigateway.LambdaIntegrationOptions;
 import software.amazon.awscdk.services.apigateway.RestApi;
+import software.amazon.awscdk.services.cognito.IUserPool;
 import software.amazon.awscdk.services.dynamodb.Table;
 import software.amazon.awscdk.services.iam.ManagedPolicy;
 import software.amazon.awscdk.services.iam.Role;
@@ -40,11 +41,14 @@ public class SakaiServiceStack extends Stack {
     private final String artifactBucketNameParam;
     private Table inventoryTable;
     private StageConfigurator stageConfig;
+    // Vorbereitet für AUTH-02: Cognito Authorizer für API Gateway
+    private final IUserPool userPool;
 
-    public SakaiServiceStack(Construct app, String id, StackProps props, StageConfigurator stageConfig) {
+    public SakaiServiceStack(Construct app, String id, StackProps props, StageConfigurator stageConfig, IUserPool userPool) {
         super(app, id, props);
 
         this.stageConfig = stageConfig;
+        this.userPool = userPool;
         this.artifactBucketNameParam = StringParameter.valueForStringParameter(this, "/sakai/" + stageConfig.stageName() + "/lambda/artifact-bucket-name");
 
         Tags.of(this).add("Project", "Sakai");
