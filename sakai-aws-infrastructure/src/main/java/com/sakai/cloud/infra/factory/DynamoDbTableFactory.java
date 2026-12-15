@@ -23,7 +23,7 @@ public class DynamoDbTableFactory {
     }
 
     public void addGlobalSecondaryIndex(Table table, String indexName, String partitionKey, String sortKey) {
-        GlobalSecondaryIndexProps gsi = GlobalSecondaryIndexProps.builder()
+        final GlobalSecondaryIndexProps gsi = GlobalSecondaryIndexProps.builder()
                 .indexName(indexName)
                 .partitionKey(Attribute.builder()
                         .name(partitionKey)

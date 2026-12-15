@@ -37,7 +37,7 @@ public class SakaiServiceStack extends Stack {
 
     private final String artifactBucketNameParam;
     private Table inventoryTable;
-    private StageConfigurator stageConfig;
+    private final StageConfigurator stageConfig;
     // Vorbereitet für AUTH-02: Cognito Authorizer für API Gateway
     private final IUserPool userPool;
 
@@ -60,14 +60,24 @@ public class SakaiServiceStack extends Stack {
      * die Lambda-Funktionen und das API Gateway erstellt und miteinander verknüpft.
      */
     public void initializeStack() {
-        CognitoUserPoolsAuthorizerProps authorizerProps = CognitoUserPoolsAuthorizerProps.builder()
-                .identitySource("method.request.header.Authorization")
-                .cognitoUserPools(List.of(this.userPool))
-                .build();
-        CognitoUserPoolsAuthorizer authorizer = new CognitoUserPoolsAuthorizer(this, "CognitoAuthorizerId", authorizerProps);
+        final MethodOptions methodOptions;
+        if (userPool != null) {
+            final CognitoUserPoolsAuthorizerProps authorizerProps = CognitoUserPoolsAuthorizerProps.builder()
+                    .cognitoUserPools(List.of(userPool))
+                    .build();
 
-        DynamoDbTableFactory dbTableFactory = new DynamoDbTableFactory();
-        ApiGatewayFactory apiGatewayFactory = new ApiGatewayFactory();
+            final CognitoUserPoolsAuthorizer authorizer = new CognitoUserPoolsAuthorizer(this, "CognitoAuthorizerId", authorizerProps);
+
+            methodOptions = MethodOptions.builder()
+                    .authorizer(authorizer)
+                    .authorizationType(AuthorizationType.COGNITO)
+                    .build();
+        } else {
+            methodOptions = MethodOptions.builder().build();
+        }
+
+        final DynamoDbTableFactory dbTableFactory = new DynamoDbTableFactory();
+        final ApiGatewayFactory apiGatewayFactory = new ApiGatewayFactory();
 
 
         // === DynamoDB TABLE ===
@@ -83,17 +93,17 @@ public class SakaiServiceStack extends Stack {
         final Role lambdaExecRole = createLambdaExecRole("LambdaExecutionRoleId");
         inventoryTable.grantReadData(lambdaExecRole);
 
-        Role inventoryTableWriteRole = createLambdaExecRole("UpdateInventoryTableRoleId");
+        final Role inventoryTableWriteRole = createLambdaExecRole("UpdateInventoryTableRoleId");
         inventoryTable.grantReadWriteData(inventoryTableWriteRole);
 
 
         // === LAMBDA FUNCTIONS for ListArticles Handler ===
 
         // Versuche den Key aus SSM zu lesen...
-        String assetServiceJarKeyParameter = StringParameter.valueForStringParameter(this, "/sakai/" + stageConfig.stageName() + "/lambda/asset-service/artifact-key");
+        final String assetServiceJarKeyParameter = StringParameter.valueForStringParameter(this, "/sakai/" + stageConfig.stageName() + "/lambda/asset-service/artifact-key");
 
         // List Articles
-        FunctionProps listArticlesFunctionProps = FunctionProps.builder()
+        final FunctionProps listArticlesFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .description("KACHI KANRI SAMURAI. Lambda-Funktion, die eine Liste aller Artikel aus der DynamoDB zuruckgibt.")
@@ -110,7 +120,7 @@ public class SakaiServiceStack extends Stack {
         final Function listArticlesFunction = new Function(this, "ListArticlesHandlerFunctionId", listArticlesFunctionProps);
 
         // Get Article
-        FunctionProps getArticleFunctionProps = FunctionProps.builder()
+        final FunctionProps getArticleFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, welche ein Artikel nach seinem ID findet.")
@@ -124,10 +134,10 @@ public class SakaiServiceStack extends Stack {
                 .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
-        Function getArticleFunction = new Function(this, "GetArticleHandlerFunctionId", getArticleFunctionProps);
+        final Function getArticleFunction = new Function(this, "GetArticleHandlerFunctionId", getArticleFunctionProps);
 
         // List Catalog's Articles
-        FunctionProps listCatArtFunctionProps = FunctionProps.builder()
+        final FunctionProps listCatArtFunctionProps = FunctionProps.builder()
                 .description("KACI KANRI SAMURAI. Findet alle Artikels eines Katalogs.")
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .handler("com.sakai.inventory.api.handler.ListCatalogArticlesHandler::handleRequest")
@@ -141,10 +151,10 @@ public class SakaiServiceStack extends Stack {
                 ))
                 .build();
 
-        Function listCatalogArticlesFunction = new Function(this, "ListCatalogArticlesFunctionId", listCatArtFunctionProps);
+        final Function listCatalogArticlesFunction = new Function(this, "ListCatalogArticlesFunctionId", listCatArtFunctionProps);
 
         // Batch-Write Articles
-        FunctionProps batchWriteArticlesProps = FunctionProps.builder()
+        final FunctionProps batchWriteArticlesProps = FunctionProps.builder()
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, welche mehrere Artikel in Batch-Modus in die Datenbank schreibt.")
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .handler("com.sakai.inventory.api.handler.BatchWriteArticlesHandler::handleRequest")
@@ -158,10 +168,10 @@ public class SakaiServiceStack extends Stack {
                 ))
                 .build();
 
-        Function batchWriteArticlesFunction = new Function(this, "BatchWriteArticlesFunctionId", batchWriteArticlesProps);
+        final Function batchWriteArticlesFunction = new Function(this, "BatchWriteArticlesFunctionId", batchWriteArticlesProps);
 
         // Update Article
-        FunctionProps updateArticleFuncProp = FunctionProps.builder()
+        final FunctionProps updateArticleFuncProp = FunctionProps.builder()
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, welche die Eigenschaften (Name, Beschreibung etc.) eines Artikels aktualisiert bzw. ändert.")
                 .role(inventoryTableWriteRole)
                 .runtime(Runtime.JAVA_21)
@@ -175,11 +185,11 @@ public class SakaiServiceStack extends Stack {
                 ))
                 .build();
 
-        Function updateArticleFunction = new Function(this, "UpdateArticleFunctionId", updateArticleFuncProp);
+        final Function updateArticleFunction = new Function(this, "UpdateArticleFunctionId", updateArticleFuncProp);
 
         // Delete Article
         LOGGER.info("Creating lambda function: DELETE /articles/{id} endpoint...");
-        FunctionProps deleteArticleFuncProps = FunctionProps.builder()
+        final FunctionProps deleteArticleFuncProps = FunctionProps.builder()
                 .description("KACHI KANRI SAMURAI. Lambda Funktion. Löschen eines Artikels.")
                 .handler("com.sakai.inventory.api.handler.DeleteArticleHandler::handleRequest")
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
@@ -191,11 +201,11 @@ public class SakaiServiceStack extends Stack {
                 .environment(Map.of("TABLE_NAME", inventoryTable.getTableName()))
                 .build();
 
-        Function deleteArticleFunction = new Function(this, "DeleteArticleFunctionId", deleteArticleFuncProps);
+        final Function deleteArticleFunction = new Function(this, "DeleteArticleFunctionId", deleteArticleFuncProps);
 
         // Bulk delete articles lambda function
         LOGGER.info("Creating lambda function: DELETE /articles endpoint...");
-        FunctionProps bulkDeleteArticlesFuncProps = FunctionProps.builder()
+        final FunctionProps bulkDeleteArticlesFuncProps = FunctionProps.builder()
                 .description("KACHI KAMRI SAMURAI. Massenlöschung von Artikeln.")
                 .environment(Map.of("TABLE_NAME", inventoryTable.getTableName()))
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
@@ -207,13 +217,13 @@ public class SakaiServiceStack extends Stack {
                 .handler("com.sakai.inventory.api.handler.BulkDeleteArticlesHandler::handleRequest")
                 .build();
 
-        Function bulkDeleteArticlesFunction = new Function(this, "BulkDeleteArticlesFunctionId", bulkDeleteArticlesFuncProps);
+        final Function bulkDeleteArticlesFunction = new Function(this, "BulkDeleteArticlesFunctionId", bulkDeleteArticlesFuncProps);
 
 
         // Catalog-Service
-        String catalogServiceJarKeyParam = StringParameter.valueForStringParameter(this, "/sakai/" + stageConfig.stageName() + "/lambda/catalog-service/artifact-key");
+        final String catalogServiceJarKeyParam = StringParameter.valueForStringParameter(this, "/sakai/" + stageConfig.stageName() + "/lambda/catalog-service/artifact-key");
 
-        FunctionProps listCatalogsFunctionProps = FunctionProps.builder()
+        final FunctionProps listCatalogsFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, catalogServiceJarKeyParam))
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, welche eine Liste von allen Katalogs zuruckgibt.")
@@ -227,9 +237,9 @@ public class SakaiServiceStack extends Stack {
                 .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
-        Function listCatalogsFunction = new Function(this, "ListCatalogsFunctionId", listCatalogsFunctionProps);
+        final Function listCatalogsFunction = new Function(this, "ListCatalogsFunctionId", listCatalogsFunctionProps);
 
-        FunctionProps getCatalogFunctionProps = FunctionProps.builder()
+        final FunctionProps getCatalogFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, catalogServiceJarKeyParam))
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, welche einen Katalog nach seinem ID findet.")
@@ -243,9 +253,9 @@ public class SakaiServiceStack extends Stack {
                 .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
-        Function getCatalogFunction = new Function(this, "GetCatalogFunctionId", getCatalogFunctionProps);
+        final Function getCatalogFunction = new Function(this, "GetCatalogFunctionId", getCatalogFunctionProps);
 
-        FunctionProps updateCatalogFunctionProps = FunctionProps.builder()
+        final FunctionProps updateCatalogFunctionProps = FunctionProps.builder()
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, welche die Katalog-Eigenschaften (Name, Beschreibung etc.) eines Katalogs updatet.")
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
@@ -259,10 +269,10 @@ public class SakaiServiceStack extends Stack {
                 .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
-        Function updateCatalogFunction = new Function(this, "UpdateCatalogFunctionId", updateCatalogFunctionProps);
+        final Function updateCatalogFunction = new Function(this, "UpdateCatalogFunctionId", updateCatalogFunctionProps);
 
 
-        FunctionProps createCatalogFunctionProps = FunctionProps.builder()
+        final FunctionProps createCatalogFunctionProps = FunctionProps.builder()
                 .description("KACHI KANRI SAMURAI. Lambda Funktion, um einen neuen Katalog zu erstellen.")
                 .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .role(inventoryTableWriteRole)
@@ -276,12 +286,12 @@ public class SakaiServiceStack extends Stack {
                 .code(Code.fromBucket(artifactBucket, catalogServiceJarKeyParam))
                 .build();
 
-        Function createCatalogFunction = new Function(this, "CreateCatalogFunctionId", createCatalogFunctionProps);
+        final Function createCatalogFunction = new Function(this, "CreateCatalogFunctionId", createCatalogFunctionProps);
 
 
         // === API GATEWAY ===
         // final RestApi lambdaRestApi = createApiGateway(stage, listArticlesHandler);
-        ApiGatewayConfigurator apiGatewayConfigurator = new ApiGatewayConfigurator(
+        final ApiGatewayConfigurator apiGatewayConfigurator = new ApiGatewayConfigurator(
                 "InventoryServiceRestApiGateway",
                 "API für/von Inventory Management System.",
                 stageConfig
@@ -296,10 +306,7 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
         articlesResource.addMethod(
                 "POST",
@@ -307,10 +314,7 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
         articlesResource.addMethod(
                 "DELETE",
@@ -318,24 +322,18 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define `/articles/{id}` resource
-        IResource articleByIdResource = articlesResource.addResource("{id}");
+        final IResource articleByIdResource = articlesResource.addResource("{id}");
         articleByIdResource.addMethod(
                 "GET",
                 new LambdaIntegration(getArticleFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define 'PUT /articles/{id}' method
@@ -345,11 +343,7 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
-
+                methodOptions
         );
 
         // define `DELETE /articles/{id}` method
@@ -359,24 +353,18 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define `/catalogs` resource
-        IResource catalogsResource = inventoryRestApi.getRoot().addResource("catalogs");
+        final IResource catalogsResource = inventoryRestApi.getRoot().addResource("catalogs");
         catalogsResource.addMethod(
                 "GET",
                 new LambdaIntegration(listCatalogsFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define 'POST /catalogs' method
@@ -386,24 +374,18 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define `/catalogs/{id}` resource
-        IResource catalogByIdResource = catalogsResource.addResource("{id}");
+        final IResource catalogByIdResource = catalogsResource.addResource("{id}");
         catalogByIdResource.addMethod(
                 "GET",
                 new LambdaIntegration(getCatalogFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define 'PUT /catalogs/{id}'
@@ -413,14 +395,11 @@ public class SakaiServiceStack extends Stack {
                         .proxy(true)
                         .build()
                 ),
-                MethodOptions.builder()
-                        .authorizer(authorizer)
-                        .authorizationType(AuthorizationType.COGNITO)
-                        .build()
+                methodOptions
         );
 
         // define `GET /catalogs/{catalogId}/articles` resource
-        IResource catalogArticlesResource = catalogByIdResource.addResource("articles");
+        final IResource catalogArticlesResource = catalogByIdResource.addResource("articles");
         catalogArticlesResource.addMethod(
                 "GET",
                 new LambdaIntegration(listCatalogArticlesFunction, LambdaIntegrationOptions.builder()
