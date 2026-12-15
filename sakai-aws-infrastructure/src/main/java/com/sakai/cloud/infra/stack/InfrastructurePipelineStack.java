@@ -83,7 +83,7 @@ public class InfrastructurePipelineStack extends Stack {
     }
 
     private Bucket createArtifactBucket() {
-        BucketProps artBucketProps = BucketProps.builder()
+        final BucketProps artBucketProps = BucketProps.builder()
                 .encryption(BucketEncryption.S3_MANAGED)
                 .blockPublicAccess(BlockPublicAccess.BLOCK_ALL)
                 .versioned(false)
@@ -154,7 +154,7 @@ public class InfrastructurePipelineStack extends Stack {
     }
 
     private CodeBuildOptions getCodeBuildOptions() {
-        BuildEnvironment buildEnvironment = BuildEnvironment.builder()
+        final BuildEnvironment buildEnvironment = BuildEnvironment.builder()
                 .buildImage(LinuxBuildImage.AMAZON_LINUX_2_5)
                 .computeType(ComputeType.MEDIUM)
                 .build();

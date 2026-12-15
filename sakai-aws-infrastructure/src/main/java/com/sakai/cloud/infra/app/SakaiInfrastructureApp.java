@@ -24,10 +24,10 @@ public class SakaiInfrastructureApp {
      * @param args Kommandozeilenargumente
      */
     public static void main(String[] args) {
-        App app = new App();
+        final App app = new App();
 
-        String defaultAccount = System.getenv("CDK_DEFAULT_ACCOUNT");
-        String defaultRegion = System.getenv("CDK_DEFAULT_REGION");
+        final String defaultAccount = System.getenv("CDK_DEFAULT_ACCOUNT");
+        final String defaultRegion = System.getenv("CDK_DEFAULT_REGION");
         LOGGER.info("CDK_DEFAULT_ACCOUNT: {}", defaultAccount);
         LOGGER.info("CDK_DEFAULT_REGION: {}", defaultRegion);
 
@@ -43,7 +43,7 @@ public class SakaiInfrastructureApp {
             stageConfig = StageConfigurator.fromStage(stageName);
         } catch (IllegalArgumentException e) {
             LOGGER.error(e.getMessage(), e);
-            String branch = (String) app.getNode().tryGetContext("branch");
+            final String branch = (String) app.getNode().tryGetContext("branch");
             stageConfig = StageConfigurator.fromLocal(branch);
         }
 
