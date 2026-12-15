@@ -10,10 +10,7 @@ import software.amazon.awscdk.Duration;
 import software.amazon.awscdk.Stack;
 import software.amazon.awscdk.StackProps;
 import software.amazon.awscdk.Tags;
-import software.amazon.awscdk.services.apigateway.IResource;
-import software.amazon.awscdk.services.apigateway.LambdaIntegration;
-import software.amazon.awscdk.services.apigateway.LambdaIntegrationOptions;
-import software.amazon.awscdk.services.apigateway.RestApi;
+import software.amazon.awscdk.services.apigateway.*;
 import software.amazon.awscdk.services.cognito.IUserPool;
 import software.amazon.awscdk.services.dynamodb.Table;
 import software.amazon.awscdk.services.iam.ManagedPolicy;
@@ -63,6 +60,11 @@ public class SakaiServiceStack extends Stack {
      * die Lambda-Funktionen und das API Gateway erstellt und miteinander verknüpft.
      */
     public void initializeStack() {
+        CognitoUserPoolsAuthorizerProps authorizerProps = CognitoUserPoolsAuthorizerProps.builder()
+                .identitySource("method.request.header.Authorization")
+                .cognitoUserPools(List.of(this.userPool))
+                .build();
+        CognitoUserPoolsAuthorizer authorizer = new CognitoUserPoolsAuthorizer(this, "CognitoAuthorizerId", authorizerProps);
 
         DynamoDbTableFactory dbTableFactory = new DynamoDbTableFactory();
         ApiGatewayFactory apiGatewayFactory = new ApiGatewayFactory();
@@ -293,21 +295,33 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(listArticlesFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
         articlesResource.addMethod(
                 "POST",
                 new LambdaIntegration(batchWriteArticlesFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
         articlesResource.addMethod(
                 "DELETE",
                 new LambdaIntegration(bulkDeleteArticlesFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define `/articles/{id}` resource
@@ -317,7 +331,11 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(getArticleFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define 'PUT /articles/{id}' method
@@ -326,7 +344,12 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(updateArticleFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
+
         );
 
         // define `DELETE /articles/{id}` method
@@ -335,7 +358,11 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(deleteArticleFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define `/catalogs` resource
@@ -345,7 +372,11 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(listCatalogsFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define 'POST /catalogs' method
@@ -353,7 +384,12 @@ public class SakaiServiceStack extends Stack {
                 "POST",
                 new LambdaIntegration(createCatalogFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
-                        .build())
+                        .build()
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define `/catalogs/{id}` resource
@@ -363,7 +399,11 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(getCatalogFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define 'PUT /catalogs/{id}'
@@ -372,7 +412,11 @@ public class SakaiServiceStack extends Stack {
                 new LambdaIntegration(updateCatalogFunction, LambdaIntegrationOptions.builder()
                         .proxy(true)
                         .build()
-                )
+                ),
+                MethodOptions.builder()
+                        .authorizer(authorizer)
+                        .authorizationType(AuthorizationType.COGNITO)
+                        .build()
         );
 
         // define `GET /catalogs/{catalogId}/articles` resource
