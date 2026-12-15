@@ -106,12 +106,7 @@ public class InfrastructurePipelineStack extends Stack {
                 .build();
 
         final CodePipelineSource pipelineSource = CodePipelineSource.connection(ORGANISATION + "/" + REPO, stageConfig.branch(), conSourceOptions);
-        // install commands:
-        // "apt-get update",
-        //        "apt-get install -y openjdk-21-jdk"
-        // commands:
-        //"export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64",
-        //        "export PATH=$JAVA_HOME/bin:$PATH",
+
         final ShellStepProps shellStepProps = ShellStepProps.builder()
                 .input(pipelineSource)
                 .installCommands(List.of(
