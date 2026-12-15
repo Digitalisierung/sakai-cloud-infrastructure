@@ -29,13 +29,21 @@ public class SakaiApplicationStage extends Stage {
         LOGGER.info("Env::getAccount() {}", env.getAccount());
         LOGGER.info("Env::getRegion() {}", env.getRegion());
 
-        // Infrastruktur (ApiGateway, Lambda, DynamoDb und etc.)
-        final StackProps serviceStackProps = StackProps.builder()
-                .description("Sakai Service Stack. Infrastruktur - ApiGateway, Lambda, DynamoDb unt etc.")
+        final StackProps authStackProps = StackProps.builder()
+                .description("SAKAI Infrastruktur. Auth-Stack (Cognito UserPool). Khachi Kanri Samurai - Inventory Management System.")
                 .env(env)
                 .build();
 
-        final SakaiServiceStack sakaiServiceStack = new SakaiServiceStack(this, "SakaiServiceStackId", serviceStackProps, stageConfig);
+        final SakaiAuthStack authStack = new SakaiAuthStack(this, "SakaiAuthStackId", authStackProps, stageConfig);
+
+        // Infrastruktur (ApiGateway, Lambda, DynamoDb und etc.)
+        final StackProps serviceStackProps = StackProps.builder()
+                .description("SAKAI Infrastruktur. Stack fur Service-Infrastruktur (ApiGateway, Lambda, DynamoDb unt etc.). Khachi Kanri Samurai - Inventory Management System.")
+                .env(env)
+                .build();
+
+        final SakaiServiceStack sakaiServiceStack = new SakaiServiceStack(this, "SakaiServiceStackId", serviceStackProps, stageConfig, authStack.getUserPool());
+        sakaiServiceStack.addDependency(authStack);
         sakaiServiceStack.initializeStack();
     }
 }

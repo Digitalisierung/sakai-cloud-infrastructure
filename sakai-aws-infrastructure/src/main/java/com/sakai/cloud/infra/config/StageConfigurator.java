@@ -23,7 +23,11 @@ public record StageConfigurator(
         Integer lambdaMemorySize,
         String logLevel,
         List<String> corsAllowedOrigins,
-        String cdkSynthCommand
+        String cdkSynthCommand,
+        RemovalPolicy cognitoRemovalPolicy,
+        Boolean cognitoSelfSignUpEnabled,
+        Boolean cognitoMfaEnforced,
+        Integer cognitoPasswordMinLength
 ) {
     private static final Logger LOGGER = LoggerFactory.getLogger(StageConfigurator.class);
 
@@ -53,7 +57,11 @@ public record StageConfigurator(
                     1024,
                     "DEBUG",
                     List.of("*"),
-                    "cdk synth -c stage=Dev"
+                    "cdk synth -c stage=Dev",
+                    RemovalPolicy.DESTROY,
+                    false,
+                    false,
+                    8
             );
             case "test", "Test", "TEST" -> new StageConfigurator(
                     "Test",
@@ -67,7 +75,11 @@ public record StageConfigurator(
                     1024,
                     "INFO",
                     List.of("*"),
-                    "cdk synth -c stage=Test"
+                    "cdk synth -c stage=Test",
+                    RemovalPolicy.RETAIN,
+                    false,
+                    false,
+                    8
             );
             case "prod", "Prod", "PROD" -> new StageConfigurator(
                     "Prod",
@@ -81,7 +93,11 @@ public record StageConfigurator(
                     1024,
                     "ERROR",
                     List.of("*"),
-                    "cdk synth -c stage=Prod"
+                    "cdk synth -c stage=Prod",
+                    RemovalPolicy.RETAIN,
+                    false,
+                    false,
+                    8
             );
             default -> throw new IllegalArgumentException("Invalid stage: " + stage);
         };
@@ -111,7 +127,11 @@ public record StageConfigurator(
                 1024,
                 "DEBUG",
                 List.of("*"),
-                "cdk synth -c branch=" + branch
+                "cdk synth -c branch=" + branch,
+                RemovalPolicy.DESTROY,
+                false,
+                false,
+                8
         );
     }
 

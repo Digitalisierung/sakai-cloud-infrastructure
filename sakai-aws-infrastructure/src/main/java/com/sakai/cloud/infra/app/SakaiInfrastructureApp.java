@@ -54,7 +54,7 @@ public class SakaiInfrastructureApp {
 
         // AWS Infrastruktur
         final StackProps infraStackProps = StackProps.builder()
-                .description("SAKAI Infrastructure. Pipeline fur AWS Infrastruktur — Inventory Management System.")
+                .description("SAKAI Infrastructure. Pipeline fur AWS Infrastruktur. Kachi Kanri Samurai — Das Inventory Management System.")
                 .env(env)
                 .build();
 

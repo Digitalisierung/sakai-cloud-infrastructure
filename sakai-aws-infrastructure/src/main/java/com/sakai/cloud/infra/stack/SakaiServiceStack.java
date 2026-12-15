@@ -14,6 +14,7 @@ import software.amazon.awscdk.services.apigateway.IResource;
 import software.amazon.awscdk.services.apigateway.LambdaIntegration;
 import software.amazon.awscdk.services.apigateway.LambdaIntegrationOptions;
 import software.amazon.awscdk.services.apigateway.RestApi;
+import software.amazon.awscdk.services.cognito.IUserPool;
 import software.amazon.awscdk.services.dynamodb.Table;
 import software.amazon.awscdk.services.iam.ManagedPolicy;
 import software.amazon.awscdk.services.iam.Role;
@@ -40,11 +41,14 @@ public class SakaiServiceStack extends Stack {
     private final String artifactBucketNameParam;
     private Table inventoryTable;
     private StageConfigurator stageConfig;
+    // Vorbereitet für AUTH-02: Cognito Authorizer für API Gateway
+    private final IUserPool userPool;
 
-    public SakaiServiceStack(Construct app, String id, StackProps props, StageConfigurator stageConfig) {
+    public SakaiServiceStack(Construct app, String id, StackProps props, StageConfigurator stageConfig, IUserPool userPool) {
         super(app, id, props);
 
         this.stageConfig = stageConfig;
+        this.userPool = userPool;
         this.artifactBucketNameParam = StringParameter.valueForStringParameter(this, "/sakai/" + stageConfig.stageName() + "/lambda/artifact-bucket-name");
 
         Tags.of(this).add("Project", "Sakai");
@@ -90,15 +94,15 @@ public class SakaiServiceStack extends Stack {
         FunctionProps listArticlesFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
-                .description("KHACHI KAMRI KHAN. Lambda-Funktion, die eine Liste aller Artikel aus der DynamoDB zuruckgibt.")
+                .description("KACHI KANRI SAMURAI. Lambda-Funktion, die eine Liste aller Artikel aus der DynamoDB zuruckgibt.")
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
                 .handler("com.sakai.inventory.api.handler.ListArticlesHandler::handleRequest")
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .role(lambdaExecRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
         final Function listArticlesFunction = new Function(this, "ListArticlesHandlerFunctionId", listArticlesFunctionProps);
@@ -107,29 +111,29 @@ public class SakaiServiceStack extends Stack {
         FunctionProps getArticleFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
-                .description("KHACHI KAMRI KHAN. Lambda Funktion, welche ein Artikel nach seinem ID findet.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, welche ein Artikel nach seinem ID findet.")
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
                 .handler("com.sakai.inventory.api.handler.GetArticleHandler::handleRequest")
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .role(lambdaExecRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
         Function getArticleFunction = new Function(this, "GetArticleHandlerFunctionId", getArticleFunctionProps);
 
         // List Catalog's Articles
         FunctionProps listCatArtFunctionProps = FunctionProps.builder()
-                .description("KHACI KAMRI KHAN. Findet alle Artikels eines Katalogs.")
+                .description("KACI KANRI SAMURAI. Findet alle Artikels eines Katalogs.")
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .handler("com.sakai.inventory.api.handler.ListCatalogArticlesHandler::handleRequest")
                 .architecture(Architecture.X86_64)
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .role(inventoryTableWriteRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
@@ -139,14 +143,14 @@ public class SakaiServiceStack extends Stack {
 
         // Batch-Write Articles
         FunctionProps batchWriteArticlesProps = FunctionProps.builder()
-                .description("KHACHI KAMRI KHAN. Lambda Funktion, welche mehrere Artikel in Batch-Modus in die Datenbank schreibt.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, welche mehrere Artikel in Batch-Modus in die Datenbank schreibt.")
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .handler("com.sakai.inventory.api.handler.BatchWriteArticlesHandler::handleRequest")
                 .architecture(Architecture.X86_64)
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .role(inventoryTableWriteRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
@@ -156,11 +160,11 @@ public class SakaiServiceStack extends Stack {
 
         // Update Article
         FunctionProps updateArticleFuncProp = FunctionProps.builder()
-                .description("KHACHI KAMRI kHAN. Lambda Funktion, welche die Eigenschaften (Name, Beschreibung etc.) eines Artikels aktualisiert bzw. ändert.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, welche die Eigenschaften (Name, Beschreibung etc.) eines Artikels aktualisiert bzw. ändert.")
                 .role(inventoryTableWriteRole)
                 .runtime(Runtime.JAVA_21)
-                .memorySize(1024)
-                .timeout(Duration.seconds(30))
+                .memorySize(stageConfig.lambdaMemorySize())
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .handler("com.sakai.inventory.api.handler.UpdateArticleHandler::handleRequest")
@@ -174,13 +178,13 @@ public class SakaiServiceStack extends Stack {
         // Delete Article
         LOGGER.info("Creating lambda function: DELETE /articles/{id} endpoint...");
         FunctionProps deleteArticleFuncProps = FunctionProps.builder()
-                .description("KHACHI KAMRI KHAN. Lambda Funktion. Löschen eines Artikels.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion. Löschen eines Artikels.")
                 .handler("com.sakai.inventory.api.handler.DeleteArticleHandler::handleRequest")
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .architecture(Architecture.X86_64)
                 .runtime(Runtime.JAVA_21)
-                .memorySize(1024)
-                .timeout(Duration.seconds(30))
+                .memorySize(stageConfig.lambdaMemorySize())
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .role(inventoryTableWriteRole)
                 .environment(Map.of("TABLE_NAME", inventoryTable.getTableName()))
                 .build();
@@ -190,13 +194,13 @@ public class SakaiServiceStack extends Stack {
         // Bulk delete articles lambda function
         LOGGER.info("Creating lambda function: DELETE /articles endpoint...");
         FunctionProps bulkDeleteArticlesFuncProps = FunctionProps.builder()
-                .description("KHACHI KAMRI KHAN. Massenlöschung von Artikeln.")
+                .description("KACHI KAMRI SAMURAI. Massenlöschung von Artikeln.")
                 .environment(Map.of("TABLE_NAME", inventoryTable.getTableName()))
                 .code(Code.fromBucket(artifactBucket, assetServiceJarKeyParameter))
                 .architecture(Architecture.X86_64)
                 .runtime(Runtime.JAVA_21)
-                .memorySize(1024)
-                .timeout(Duration.seconds(30))
+                .memorySize(stageConfig.lambdaMemorySize())
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .role(inventoryTableWriteRole)
                 .handler("com.sakai.inventory.api.handler.BulkDeleteArticlesHandler::handleRequest")
                 .build();
@@ -210,15 +214,15 @@ public class SakaiServiceStack extends Stack {
         FunctionProps listCatalogsFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, catalogServiceJarKeyParam))
-                .description("KHACHI KAMRI kHAN. Lambda Funktion, welche eine Liste von allen Katalogs zuruckgibt.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, welche eine Liste von allen Katalogs zuruckgibt.")
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
                 .handler("com.sakai.inventory.api.handler.ListCatalogsHandler::handleRequest")
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .role(lambdaExecRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
         Function listCatalogsFunction = new Function(this, "ListCatalogsFunctionId", listCatalogsFunctionProps);
@@ -226,42 +230,42 @@ public class SakaiServiceStack extends Stack {
         FunctionProps getCatalogFunctionProps = FunctionProps.builder()
                 .architecture(Architecture.X86_64)
                 .code(Code.fromBucket(artifactBucket, catalogServiceJarKeyParam))
-                .description("KHACHI KAMRI kHAN. Lambda Funktion, welche einen Katalog nach seinem ID findet.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, welche einen Katalog nach seinem ID findet.")
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
                 .handler("com.sakai.inventory.api.handler.GetCatalogHandler::handleRequest")
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .role(lambdaExecRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
         Function getCatalogFunction = new Function(this, "GetCatalogFunctionId", getCatalogFunctionProps);
 
         FunctionProps updateCatalogFunctionProps = FunctionProps.builder()
-                .description("KHACHI KAMRI kHAN. Lambda Funktion, welche die Katalog-Eigenschaften (Name, Beschreibung etc.) eines Katalogs updatet.")
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, welche die Katalog-Eigenschaften (Name, Beschreibung etc.) eines Katalogs updatet.")
                 .environment(Map.of(
                         "TABLE_NAME", inventoryTable.getTableName()
                 ))
                 .architecture(Architecture.X86_64)
                 .handler("com.sakai.inventory.api.handler.UpdateCatalogHandler::handleRequest")
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .runtime(Runtime.JAVA_21)
                 .code(Code.fromBucket(artifactBucket, catalogServiceJarKeyParam))
                 .role(inventoryTableWriteRole)
-                .timeout(Duration.seconds(30))
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .build();
 
         Function updateCatalogFunction = new Function(this, "UpdateCatalogFunctionId", updateCatalogFunctionProps);
 
 
         FunctionProps createCatalogFunctionProps = FunctionProps.builder()
-                .description("KHICHI KAMRI KHAN. Lambda Funktion, um einen neuen Katalog zu erstellen.")
-                .timeout(Duration.seconds(30))
+                .description("KACHI KANRI SAMURAI. Lambda Funktion, um einen neuen Katalog zu erstellen.")
+                .timeout(Duration.seconds(stageConfig.lambdaTimeout()))
                 .role(inventoryTableWriteRole)
                 .runtime(Runtime.JAVA_21)
-                .memorySize(1024)
+                .memorySize(stageConfig.lambdaMemorySize())
                 .handler("com.sakai.inventory.api.handler.CreateCatalogHandler::handleRequest")
                 .architecture(Architecture.X86_64)
                 .environment(Map.of(
@@ -385,7 +389,7 @@ public class SakaiServiceStack extends Stack {
     private Role createLambdaExecRole(String id) {
         final RoleProps lambdaRoleProps = RoleProps.builder()
                 .assumedBy(new ServicePrincipal("lambda.amazonaws.com"))
-                .description("KHACHI KAMRI KHAN. IAM-Rolle für Lambda-Funktionen zum Schreiben in CloudWatch Logs.")
+                .description("KACHI KANRI SAMURAI. IAM-Rolle für Lambda-Funktionen zum Schreiben in CloudWatch Logs.")
                 .managedPolicies(List.of(
                         ManagedPolicy.fromAwsManagedPolicyName("service-role/AWSLambdaBasicExecutionRole")
                 ))

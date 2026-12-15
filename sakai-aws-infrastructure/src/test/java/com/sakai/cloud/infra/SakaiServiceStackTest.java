@@ -43,7 +43,7 @@ class SakaiServiceStackTest {
 
         LOGGER.info("Stage {}", app.getStageName()); // TODO: Warum null hier?
         StageConfigurator stageConfig = StageConfigurator.fromStage("test");
-        SakaiServiceStack stack = new SakaiServiceStack(app, "TestStackId", props, stageConfig);
+        SakaiServiceStack stack = new SakaiServiceStack(app, "TestStackId", props, stageConfig, null);
         stack.initializeStack();
 
         Template template = Template.fromStack(stack);
@@ -78,7 +78,7 @@ class SakaiServiceStackTest {
 
         LOGGER.info("Stage {}", app.getStageName()); // TODO: Warum null hier??
         StageConfigurator stageConfig = StageConfigurator.fromStage("test");
-        SakaiServiceStack stack = new SakaiServiceStack(app, "TestStackId", stackProps, stageConfig);
+        SakaiServiceStack stack = new SakaiServiceStack(app, "TestStackId", stackProps, stageConfig, null);
         stack.initializeStack();
 
         Template template = Template.fromStack(stack);
@@ -100,7 +100,7 @@ class SakaiServiceStackTest {
 
         LOGGER.info("Stage {}", app.getStageName()); // TODO: Warum null hier??
         StageConfigurator stageConfig = StageConfigurator.fromStage("test");
-        SakaiServiceStack stack = new SakaiServiceStack(app, "TestStackId", stackProps, stageConfig);
+        SakaiServiceStack stack = new SakaiServiceStack(app, "TestStackId", stackProps, stageConfig, null);
         stack.initializeStack();
 
         Template template = Template.fromStack(stack);
